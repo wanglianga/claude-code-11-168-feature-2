@@ -12,6 +12,12 @@ build:
 test:
 	cd backend && .venv/bin/python -m pytest tests -q
 
+poll-scenario:
+	cd backend && .venv/bin/python scripts/poll_scenario.py
+
+poll-e2e:
+	cd backend && .venv/bin/python ../e2e/run_poll.py
+
 e2e:
 	cd backend && .venv/bin/python ../e2e/run_e2e.py && .venv/bin/python ../e2e/run_pause.py
 

@@ -12,6 +12,7 @@ import { MemberPanel } from "./components/MemberPanel";
 import { MaterialsPanel } from "./components/MaterialsPanel";
 import { BrowsingPanel } from "./components/BrowsingPanel";
 import { TransportPanel } from "./components/TransportPanel";
+import { PollPanel } from "./components/PollPanel";
 
 export function App() {
   const [screen, setScreen] = useState<"lobby" | "room">("lobby");
@@ -185,10 +186,17 @@ export function App() {
         <p>
           主持人撤回了你的入场许可或会议已结束。新的资料与共享操作已对你停止；
           已经下载到本机的材料只会作为已披露副本保留说明，远程移会无法消除本机副本。
+          若你在本题开题时已领取<strong>随机受理号</strong>，你对该问卷的原资格仍有效，
+          可凭受理号在独立匿名答案页提交（答案端不需要会议登录）。
         </p>
-        <button className="primary" onClick={() => setScreen("lobby")}>
-          返回入口
-        </button>
+        <div className="ended-actions">
+          <button className="primary" onClick={() => setScreen("lobby")}>
+            返回入口
+          </button>
+          <a className="ghost anon-entry" href="/anon">
+            凭受理号前往匿名答案页 ↗
+          </a>
+        </div>
       </div>
     );
   }
@@ -303,6 +311,7 @@ export function App() {
               setMarkers((ms) => [...ms, mk as Marker]);
             }}
           />
+          <PollPanel isHost={isHost} eventTick={live.lastEventAt} />
         </aside>
 
         <section className="center">

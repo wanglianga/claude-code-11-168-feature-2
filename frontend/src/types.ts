@@ -124,3 +124,128 @@ export interface Marker {
   note: string;
   createdAt: number;
 }
+
+// ----------------------------------------------------------- anonymous polls
+export type PollKind = "SINGLE" | "MULTI";
+export type PollStatus = "DRAFT" | "OPEN" | "CLOSED" | "WITHDRAWN";
+export type PollPhase = "DRAFT" | "CURRENT" | "FINAL" | "WITHDRAWN";
+
+export interface PollOption {
+  id: string;
+  text: string;
+}
+
+export interface PollOptionCount extends PollOption {
+  count: number;
+  percent?: number;        // SINGLE: share of valid answerers (sums to ~100)
+  percentOfAnswerers?: number; // MULTI: share of answerers picking this option
+}
+
+export interface PollDistribution {
+  kind: PollKind;
+  percentBasis: string;
+  options: PollOptionCount[];
+  answererCount: number;
+  selectionTotal: number;
+  note?: string;
+}
+
+export interface PollVersion {
+  version: number;
+  at: number;
+  phase: string;
+  validCount: number;
+  unansweredCount: number;
+  selectionTotal: number;
+  counts: Record<string, number>;
+}
+
+export interface PollRestrictedRecord {
+  receivedCount: number;
+  selectionTotal: number;
+  options: PollOptionCount[];
+  withdrawnAt: number | null;
+  note: string;
+}
+
+export interface PollSummary {
+  pollId: string;
+  seq: number;
+  meetingId: string;
+  title: string;
+  kind: PollKind;
+  protocol: string;
+  status: PollStatus;
+  phase: PollPhase | string;
+  options: PollOption[];
+  threshold: number;
+  windowSeconds: number;
+  opensAt: number;
+  deadlineAt: number;
+  closesAt: number | null;
+  withdrawnAt: number | null;
+  serverTime: number;
+  rosterSize: number;
+  validCount: number;
+  unansweredCount: number;
+  claimedCount: number;
+  thresholdMet: boolean;
+  published: boolean;
+  publishReason: string | null;
+  distribution: PollDistribution | null;
+  version: number;
+  earliestAvailableAt: number | null;
+  revisionCount: number;
+  updatedAt: number;
+  versions: PollVersion[];
+  boundaryNotice: string;
+  // viewer-specific (from GET /api/polls)
+  viewerRole?: Role;
+  myIdentityExists?: boolean;
+  myClaimed?: boolean;
+  myAnswered?: boolean;
+  myReceiptId?: string | null;
+  // host-management extras
+  createdBy?: string;
+  reopenOf?: string | null;
+  canManage?: boolean;
+  identityCount?: number;
+  restrictedRecord?: PollRestrictedRecord;
+}
+
+export interface PollIdentity {
+  pollId: string;
+  token: string;
+  slot: number;
+  claimedAt: number;
+  title: string;
+  kind: PollKind;
+  options: PollOption[];
+  boundaryNotice: string;
+}
+
+export interface PollReceiptChoice extends PollOption {}
+
+export interface PollReceipt {
+  receiptId: string;
+  pollId: string;
+  acceptedAt: number;
+  choices: PollReceiptChoice[];
+  replayed: boolean;
+  versionAfter: number;
+}
+
+export interface PollInternalTotals {
+  pollId: string;
+  meetingId: string;
+  title: string;
+  kind: PollKind;
+  status: PollStatus;
+  rosterSize: number;
+  identityRows: number;
+  answererCount: number;
+  selectionTotal: number;
+  optionCounts: { optionId: string; text: string; count: number }[];
+  mappingExposed: boolean;
+  note: string;
+}

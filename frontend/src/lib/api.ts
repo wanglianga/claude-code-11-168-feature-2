@@ -65,6 +65,40 @@ export const api = {
   markers: () => request<any[]>("/markers"),
   transportPlan: () => request<any>("/transport/plan"),
   pauseScenario: () => request<any>("/transport/pause-scenario"),
+  // ------------------------------------------------------- anonymous polls
+  listPolls: () => request<any[]>("/polls"),
+  createPoll: (body: {
+    title: string;
+    kind: "SINGLE" | "MULTI";
+    options: { text: string }[] | string[];
+    windowSeconds?: number;
+    threshold?: number;
+    openNow?: boolean;
+  }) => post("/polls", body),
+  patchPoll: (pollId: string, body: Record<string, unknown>) =>
+    request<any>(`/polls/${encodeURIComponent(pollId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  openPollDraft: (pollId: string) => post(`/polls/${encodeURIComponent(pollId)}/open`),
+  pollHostDetail: (pollId: string) =>
+    request<any>(`/polls/${encodeURIComponent(pollId)}/host`),
+  closePoll: (pollId: string) => post(`/polls/${encodeURIComponent(pollId)}/close`),
+  withdrawPoll: (pollId: string) => post(`/polls/${encodeURIComponent(pollId)}/withdraw`),
+  reopenPoll: (pollId: string, body?: Record<string, unknown>) =>
+    post(`/polls/${encodeURIComponent(pollId)}/reopen`, body ?? {}),
+  claimPollIdentity: (pollId: string) =>
+    post(`/polls/${encodeURIComponent(pollId)}/identity`),
+  pollPublicSummary: (pollId: string) =>
+    request<any>(`/polls/${encodeURIComponent(pollId)}/public-summary`),
+  submitPollAnswer: (pollId: string, token: string, choices: string[]) =>
+    post(`/polls/${encodeURIComponent(pollId)}/answer`, { token, choices }),
+  pollReceipt: (pollId: string, token: string) =>
+    post(`/polls/${encodeURIComponent(pollId)}/receipt`, { token }),
+  pollInternalTotals: (pollId: string, internalKey: string) =>
+    request<any>(`/polls/${encodeURIComponent(pollId)}/internal/totals`, {
+      headers: { "X-Internal-Key": internalKey },
+    }),
   pageUrl: (deckId: string, page: number) =>
     `/api/decks/${encodeURIComponent(deckId)}/pages/${page}`,
 };

@@ -127,6 +127,85 @@ CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+-- ============================================================
+-- Anonymous in-meeting questionnaire (限会匿名问卷)
+--
+-- Two separated ends (see app/polls.py):
+--   * poll_identities is the IDENTITY end: one random acceptance token per
+--     frozen-qualified participant per question, tied to the real account only
+--     here. It records participation (claimed_at) but NEVER options.
+--   * poll_answers is the ANSWER end: only the random token + choices. It has
+--     NO user_id / name / account column, so the answer store itself cannot
+--     name a person. The token is the only conceptual join and no ordinary
+--     host/business API ever exposes that join.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS polls (
+  id TEXT PRIMARY KEY,
+  meeting_id TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  kind TEXT NOT NULL,                    -- SINGLE | MULTI
+  options_json TEXT NOT NULL,           -- frozen [{id,text}] at open
+  protocol TEXT NOT NULL DEFAULT 'LIVE',-- only the live-revision protocol is shipped
+  threshold INTEGER NOT NULL DEFAULT 5, -- minimum valid answers before any count is published
+  window_seconds INTEGER NOT NULL DEFAULT 120,
+  status TEXT NOT NULL,                 -- DRAFT | OPEN | CLOSED | WITHDRAWN
+  roster_size INTEGER NOT NULL DEFAULT 0,
+  opens_at REAL NOT NULL,               -- qualification freeze + window start
+  deadline_at REAL NOT NULL,            -- opens_at + window_seconds
+  closes_at REAL,
+  withdrawn_at REAL,
+  created_by TEXT NOT NULL,
+  reopen_of TEXT,
+  version INTEGER NOT NULL DEFAULT 0,   -- latest published summary version (0 = none)
+  earliest_result_at REAL,              -- first moment threshold was met
+  revision_count INTEGER NOT NULL DEFAULT 0, -- published revisions after version 1
+  final_at REAL,
+  created_at REAL NOT NULL,
+  UNIQUE(meeting_id, seq)
+);
+CREATE INDEX IF NOT EXISTS idx_polls_meeting ON polls(meeting_id);
+
+CREATE TABLE IF NOT EXISTS poll_identities (
+  id TEXT PRIMARY KEY,
+  poll_id TEXT NOT NULL,
+  meeting_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,                -- real account; identity end only
+  token TEXT NOT NULL UNIQUE,           -- per-question random acceptance identity
+  slot INTEGER NOT NULL,
+  claimed_at REAL,                      -- when the member fetched/revealed the token
+  created_at REAL NOT NULL,
+  UNIQUE(poll_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_poll_ident_poll ON poll_identities(poll_id);
+
+CREATE TABLE IF NOT EXISTS poll_answers (
+  id TEXT PRIMARY KEY,                  -- receipt id
+  poll_id TEXT NOT NULL,
+  token TEXT NOT NULL,                  -- random number only (no account here)
+  choices_json TEXT NOT NULL,
+  choice_sig TEXT NOT NULL,
+  submitted_at REAL NOT NULL,
+  version_after INTEGER NOT NULL DEFAULT 0,
+  UNIQUE(poll_id, token)                -- one answer slot per identity: replay never recounts
+);
+CREATE INDEX IF NOT EXISTS idx_poll_answers_poll ON poll_answers(poll_id);
+
+CREATE TABLE IF NOT EXISTS poll_versions (
+  id TEXT PRIMARY KEY,
+  poll_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  at REAL NOT NULL,
+  valid_count INTEGER NOT NULL,
+  unanswered_count INTEGER NOT NULL,
+  selection_total INTEGER NOT NULL,
+  counts_json TEXT NOT NULL,            -- per-option selection counts for this revision
+  threshold_met INTEGER NOT NULL,
+  phase TEXT NOT NULL,                  -- CURRENT | FINAL
+  UNIQUE(poll_id, version)
+);
+CREATE INDEX IF NOT EXISTS idx_poll_versions_poll ON poll_versions(poll_id);
 """
 
 
@@ -140,7 +219,8 @@ def connect(path: Path | None = None, reset: bool = False) -> None:
     _conn.execute("PRAGMA journal_mode=WAL")
     _conn.executescript(SCHEMA)
     if reset:
-        for table in ("markers", "handovers", "transfers", "slides", "decks", "sessions",
+        for table in ("poll_versions", "poll_answers", "poll_identities", "polls",
+                      "markers", "handovers", "transfers", "slides", "decks", "sessions",
                       "users", "meetings", "meta"):
             _conn.execute(f"DELETE FROM {table}")
         _conn.commit()
@@ -180,3 +260,9 @@ def exmany(sql: str, seq: list[tuple]) -> None:
 def commit() -> None:
     with _lock:
         _conn.commit()  # type: ignore[union-attr]
+
+
+def rollback() -> None:
+    with _lock:
+        if _conn is not None:
+            _conn.rollback()

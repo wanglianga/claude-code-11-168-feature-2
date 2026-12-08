@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import db, events
-from .routers import api
+from .routers import api, polls
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT.parent / "frontend" / "dist"
@@ -19,6 +19,7 @@ def create_app(db_path: str | None = None, reset: bool = False) -> FastAPI:
     app = FastAPI(title="远程跟会演示协作", version="1.0.0", docs_url="/api/docs",
                   openapi_url="/api/openapi.json")
     app.include_router(api.router)
+    app.include_router(polls.router)
 
     @app.on_event("startup")
     async def _startup():

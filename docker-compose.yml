@@ -4,6 +4,10 @@ services:
     restart: unless-stopped
     environment:
       MEETING_DB: /app/data/meeting.db
+      # Controlled-backend poll totals channel (GET /api/polls/{id}/internal/totals
+      # with header X-Internal-Key). Override in production; this is totals-only and
+      # never exposes an identity<->answer mapping.
+      POLL_INTERNAL_KEY: ${POLL_INTERNAL_KEY:-ccdev-poll-internal-dev}
     volumes:
       - meeting-data:/app/data
     expose:

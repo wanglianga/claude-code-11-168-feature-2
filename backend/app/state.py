@@ -203,6 +203,10 @@ def end_meeting(mid: str, uid_: str) -> None:
     db.ex("UPDATE users SET status='REMOVED', online=0, removed_at=? WHERE meeting_id=? "
           "AND role='PARTICIPANT'", (now(), mid))
     db.commit()
+    # Close any still-open anonymous questionnaires (finalize their aggregate);
+    # retained answer records are never deleted.
+    from . import polls
+    polls.close_open_for_meeting(mid)
     _emit(mid, "meeting_ended", {"meetingId": mid})
 
 
